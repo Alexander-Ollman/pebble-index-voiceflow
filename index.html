@@ -178,7 +178,7 @@ tailscale serve status</code></pre>
 
 <section id="measurements">
 <h2>What the Mac measured</h2>
-<p>Two live recordings captured from a Pebble Index 01 ring over Tailscale Serve into VoiceFlow running Parakeet-TDT-0.6B-v2 (MLX) and Bonsai-8B-Q1_0 on Apple Silicon, read directly from <code>~/Library/Logs/VoiceFlow/voiceflow.log</code>:</p>
+<p>Live recordings captured from a Pebble Index 01 ring over a direct Tailscale LAN link (<code>192.168.0.201</code>, no DERP relay) into VoiceFlow running Parakeet-TDT-0.6B-v2 (MLX) and Bonsai-8B-Q1_0 on Apple Silicon, read directly from <code>~/Library/Logs/VoiceFlow/voiceflow.log</code>:</p>
 <div class="table-wrap">
 <table>
   <thead>
@@ -205,10 +205,71 @@ tailscale serve status</code></pre>
       <td>20 ms</td>
       <td>97 ms</td>
     </tr>
+    <tr>
+      <td>Longer prompt</td>
+      <td>63.6 KB</td>
+      <td>12.89 s</td>
+      <td>22 ms</td>
+      <td>128 ms</td>
+    </tr>
   </tbody>
 </table>
 </div>
-<p>These numbers isolate Mac-side audio decode and transcription once the HTTP POST arrives. Ring-to-phone Bluetooth transfer, Tailscale round-trip time, and Bonsai LLM formatting add on top, though Bonsai’s persona prefix is pre-warmed in Metal so short utterances format quickly. Cold model pre-warm on app launch measured 345 ms for Parakeet and ~5 s for Bonsai.</p>
+<p>End-to-end tracing on a 5.99 s recording (43.6 KB M4A) shows where the wall-clock delay actually sits—about 95% is on Pebble’s side (ring BLE transfer and phone-app packaging/dispatch), not on the Mac:</p>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr>
+      <th>Stage (5.99 s utterance)</th>
+      <th>Time</th>
+      <th>Share</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Pebble ring → phone BLE → webhook arrival (<code>release → mac</code>)</td>
+      <td>~4,583 ms</td>
+      <td>94.9%</td>
+    </tr>
+    <tr>
+      <td>Decode M4A → 16 kHz PCM (<code>AVAudioConverter</code>)</td>
+      <td>11 ms</td>
+      <td>0.2%</td>
+    </tr>
+    <tr>
+      <td>Parakeet-TDT-0.6B-v2 STT</td>
+      <td>94 ms</td>
+      <td>1.9%</td>
+    </tr>
+    <tr>
+      <td>Retroactive / redo intercept check</td>
+      <td>1 ms</td>
+      <td>&lt;0.1%</td>
+    </tr>
+    <tr>
+      <td>Bonsai formatting (cached prefix)</td>
+      <td>3 ms</td>
+      <td>&lt;0.1%</td>
+    </tr>
+    <tr>
+      <td>Overlay hide + paste (<code>Cmd+V</code>)</td>
+      <td>~137 ms</td>
+      <td>2.8%</td>
+    </tr>
+    <tr>
+      <td><strong>Total Mac side</strong></td>
+      <td><strong>246 ms</strong></td>
+      <td><strong>5.1%</strong></td>
+    </tr>
+    <tr>
+      <td><strong>Total release → pasted</strong></td>
+      <td><strong>~4,829 ms</strong></td>
+      <td><strong>100%</strong></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Cold model pre-warm on app launch measured 345 ms for Parakeet and ~4.9 s for Bonsai. Longer utterances that trigger full Bonsai reformatting add a few hundred milliseconds on the Mac, still small compared to Pebble’s ~4.6 s BLE and app turnaround.</p>
 </section>
 
 <section id="security">
