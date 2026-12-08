@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dictating to a Mac with a Pebble Index 01</title>
+<meta name="description" content="Press and hold a Pebble Index 01 ring to dictate directly into any macOS input field using VoiceFlow's local Parakeet and Bonsai pipeline over Tailscale.">
+<style>
+:root { color-scheme: light; --paper:#f6f4ed; --ink:#18281f; --muted:#4d6054; --edge:#bdc8ba; --accent:#205c42; --panel:#e9eee3; --code:#182c22; }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.65 system-ui,sans-serif; }
+main { width:min(100% - 2rem, 51rem); margin:auto; padding:2.8rem 0 3rem; }
+header { border-bottom:1px solid var(--edge); padding-bottom:1.65rem; }
+.eyebrow { color:var(--accent); font-size:.84rem; font-weight:700; letter-spacing:.1em; text-transform:uppercase; }
+h1,h2 { font-family:Georgia,serif; font-weight:500; line-height:1.12; }
+h1 { font-size:clamp(2.45rem,6.5vw,4.35rem); letter-spacing:-.05em; max-width:14ch; margin:.3rem 0 1rem; }
+h2 { font-size:clamp(1.75rem,4vw,2.35rem); letter-spacing:-.035em; margin:0 0 .7rem; }
+p { margin:.7rem 0; }
+.lede { font-size:1.12rem; max-width:62ch; }
+.meta { color:var(--muted); font-size:.9rem; }
+nav { display:flex; flex-wrap:wrap; gap:.4rem 1rem; margin-top:1.2rem; }
+a { color:var(--accent); text-underline-offset:.14em; }
+section { border-bottom:1px solid var(--edge); padding:1.8rem 0; scroll-margin-top:1rem; }
+ol,ul { padding-left:1.45rem; }
+li + li { margin-top:.35rem; }
+code { font: .87em ui-monospace,monospace; overflow-wrap:anywhere; }
+:not(pre) > code { background:var(--panel); padding:.1em .25em; }
+pre { margin:.7rem 0; border-radius:.35rem; padding:.85rem 1rem; background:var(--code); color:#f0f6ea; overflow:auto; line-height:1.48; }
+pre code { white-space:pre; overflow-wrap:normal; }
+.prompt-wrap { position:relative; margin:.9rem 0; }
+.prompt-wrap pre { white-space:pre-wrap; padding-top:2.55rem; }
+.prompt-wrap pre code { white-space:pre-wrap; overflow-wrap:anywhere; }
+.copy-btn { position:absolute; top:.5rem; right:.55rem; background:var(--paper); color:var(--ink); border:1px solid var(--edge); border-radius:.28rem; padding:.22rem .6rem; font:600 .8rem/1.3 system-ui,sans-serif; cursor:pointer; }
+.copy-btn:hover { background:var(--panel); }
+details { margin:.9rem 0; }
+summary { cursor:pointer; color:var(--accent); font-weight:650; }
+.table-wrap { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; font-size:.9rem; font-variant-numeric:tabular-nums; }
+th,td { text-align:right; padding:.4rem .5rem; border-bottom:1px solid var(--edge); }
+th:first-child, td:first-child { text-align:left; }
+thead th { background:var(--panel); }
+.diagram { margin:1.1rem 0 .4rem; padding:.85rem; border:1px solid var(--edge); border-radius:.4rem; background:#faf9f4; }
+.diagram svg { width:100%; height:auto; display:block; }
+.diagram figcaption { color:var(--muted); font-size:.82rem; margin-top:.55rem; text-align:center; }
+footer { margin-top:1.25rem; font-size:.9rem; color:var(--muted); }
+@media (max-width:440px) { main { padding-top:1.6rem; } th,td { padding:.35rem .25rem; } }
+@media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="eyebrow">Local dictation · Pebble Index 01</div>
+  <h1>Dictating to a Mac with a Pebble Index 01</h1>
+  <p class="lede">Press and hold the button on a Pebble Index 01 ring, release, and have the transcript formatted and pasted into whichever macOS input field has focus. Raw 16 kHz M4A audio travels privately over Tailscale into VoiceFlow’s local Parakeet and Bonsai pipeline—no cloud transcription, no public ports.</p>
+  <p class="meta">Tested December 2026 · Apple Silicon Mac, macOS 15 · Pebble Index 01 · VoiceFlow (PR #19) · Tailscale Serve</p>
+  <nav aria-label="On this page">
+    <a href="#agent">Agent prompt</a><a href="#pipeline">How it works</a><a href="#manual">Manual setup</a><a href="#pebble">Pebble app</a><a href="#measurements">Measurements</a><a href="#security">Security</a>
+  </nav>
+</header>
+
+<section id="agent">
+<h2>Let your agent set it up</h2>
+<p>Paste this prompt into Claude Code, Codex, Pi, Cursor, or Orca on your Mac. It checks for VoiceFlow and Tailscale, starts the private Tailscale Serve proxy, verifies both the health check and a test webhook, and prints the exact URL and signing secret to paste into the Pebble mobile app.</p>
+<div class="prompt-wrap">
+  <button class="copy-btn" type="button" id="copy-prompt">Copy prompt</button>
+  <pre><code id="agent-prompt">Set up my Mac so my Pebble Index 01 ring can dictate into VoiceFlow over Tailscale.
+
+Follow these steps and verify each one:
+
+1. Check prerequisites:
+   - Confirm this Mac is Apple Silicon running macOS 15 or later.
+   - Check if VoiceFlow is installed in /Applications/VoiceFlow.app (or build/VoiceFlow.app) and whether it includes the Pebble webhook server (port 8765).
+   - If VoiceFlow is not installed or predates Pebble webhook support, check the latest release at https://github.com/Alexander-Ollman/voiceflow/releases (or clone https://github.com/Alexander-Ollman/voiceflow, check out PR #19 / main with PebbleWebhookServer.swift, and build it).
+
+2. Launch VoiceFlow and verify the local webhook listener:
+   - Open VoiceFlow and wait a few seconds for startup.
+   - Run `curl -fsS http://127.0.0.1:8765/health` and confirm it returns `{"status":"ok","service":"voiceflow-pebble-webhook"}`.
+   - Read the auto-generated signing secret:
+     `defaults read com.era-laboratories.voiceflow voiceflow.pebbleWebhook.token`
+
+3. Check Tailscale and expose the listener privately to my tailnet:
+   - Check for the Tailscale CLI (`tailscale` or `/Applications/Tailscale.app/Contents/MacOS/Tailscale`). If Tailscale is missing or stopped, tell me how to install/start it and pause until it is connected.
+   - Run `tailscale serve --bg 8765` (never use Funnel; keep it tailnet-only).
+   - Read the resulting `https://&lt;host&gt;.&lt;tailnet&gt;.ts.net` URL from `tailscale serve status`.
+
+4. Verify end-to-end over Tailscale HTTPS:
+   - Confirm `curl -fsS https://&lt;host&gt;.&lt;tailnet&gt;.ts.net/health` returns 200 OK.
+   - Confirm an unauthenticated `POST https://&lt;host&gt;.&lt;tailnet&gt;.ts.net/pebble` returns HTTP 401.
+   - Confirm a test event succeeds:
+     `curl -fsS -X POST "https://&lt;host&gt;.&lt;tailnet&gt;.ts.net/pebble" -H "Authorization: Bearer &lt;TOKEN&gt;" -F "test=true" -F "client=ring"`
+     returns `{"status":"test_ok"}`.
+
+5. Report back concisely with:
+   - The exact Webhook URL to paste into the Pebble iOS/Android app (`https://&lt;host&gt;.&lt;tailnet&gt;.ts.net/pebble`)
+   - The Signing secret (`&lt;TOKEN&gt;`) to paste into Pebble’s "Sign requests" setting
+   - A reminder to set Payload to "Recording only" (audio only) and ensure Tailscale is enabled on my phone.</code></pre>
+</div>
+</section>
+
+<section id="pipeline">
+<h2>How the pipeline works</h2>
+<p>The Pebble Index 01 does not stream button-down and button-up events in real time over webhooks. Instead, the ring’s own microphone records while you hold the button, and the Pebble phone app sends a single <code>multipart/form-data</code> POST when you release. Rather than trying to drive the Mac’s microphone remotely, the ring becomes the push-to-talk microphone.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 760 120" role="img" aria-label="Pebble Index 01 ring sends M4A audio via Pebble phone app and Tailscale Serve to VoiceFlow on 127.0.0.1:8765, which decodes, transcribes with Parakeet, formats with Bonsai, and pastes into the focused macOS field.">
+    <defs>
+      <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#205c42"/>
+      </marker>
+    </defs>
+    <rect x="8" y="22" width="132" height="74" rx="6" fill="#e9eee3" stroke="#205c42" stroke-width="1.5"/>
+    <text x="74" y="52" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#18281f">Pebble Index 01</text>
+    <text x="74" y="72" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#4d6054">Hold &amp; talk (16 kHz)</text>
+
+    <line x1="140" y1="59" x2="178" y2="59" stroke="#205c42" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+    <rect x="182" y="22" width="138" height="74" rx="6" fill="#e9eee3" stroke="#bdc8ba" stroke-width="1.5"/>
+    <text x="251" y="52" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#18281f">Pebble Phone App</text>
+    <text x="251" y="72" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#4d6054">POST audio/mp4</text>
+
+    <line x1="320" y1="59" x2="358" y2="59" stroke="#205c42" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+    <rect x="362" y="22" width="136" height="74" rx="6" fill="#e9eee3" stroke="#bdc8ba" stroke-width="1.5"/>
+    <text x="430" y="52" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#18281f">Tailscale Serve</text>
+    <text x="430" y="72" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#4d6054">Tailnet HTTPS → :8765</text>
+
+    <line x1="498" y1="59" x2="536" y2="59" stroke="#205c42" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+    <rect x="540" y="22" width="212" height="74" rx="6" fill="#182c22" stroke="#205c42" stroke-width="1.5"/>
+    <text x="646" y="49" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#f0f6ea">VoiceFlow (Mac)</text>
+    <text x="646" y="68" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#bdc8ba">Decode → Parakeet → Bonsai</text>
+    <text x="646" y="84" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#bdc8ba">Paste into focused field</text>
+  </svg>
+  <figcaption>Audio stays on your tailnet and is transcribed and formatted locally on Apple Silicon.</figcaption>
+</figure>
+<p>Setting the Pebble webhook to <strong>Recording only</strong> skips the Pebble app’s own transcription step and posts the raw 16 kHz mono AAC-LC (<code>audio/mp4</code>) recording directly. VoiceFlow’s <code>PebbleWebhookServer</code> acknowledges the upload immediately with <code>200 OK</code> so the phone app never waits on inference, then decodes the M4A to 16 kHz mono Float32 PCM via <code>AVAudioFile</code> and <code>AVAudioConverter</code>, applies whisper gain boost if needed, transcribes locally with Parakeet-TDT-0.6B-v2, formats through Bonsai using the active app’s persona and cursor context, expands snippets, and pastes into the focused field.</p>
+</section>
+
+<section id="manual">
+<h2>Manual setup</h2>
+<ol>
+  <li>Install VoiceFlow with Pebble webhook support (<a href="https://github.com/Alexander-Ollman/voiceflow/pull/19">PR #19</a> or the next tagged release from <a href="https://github.com/Alexander-Ollman/voiceflow/releases">VoiceFlow releases</a>) and open it. On launch, it binds <code>PebbleWebhookServer</code> to <code>127.0.0.1:8765</code> and generates a persistent 48-character hex token in <code>UserDefaults</code>.</li>
+  <li>Verify the listener and read your token:</li>
+</ol>
+<pre><code>curl -fsS http://127.0.0.1:8765/health
+defaults read com.era-laboratories.voiceflow voiceflow.pebbleWebhook.token</code></pre>
+<ol start="3">
+  <li>Expose port 8765 privately to your tailnet with Tailscale Serve (gives you valid TLS without opening a public port):</li>
+</ol>
+<pre><code>tailscale serve --bg 8765
+tailscale serve status</code></pre>
+<p>If you installed Tailscale from the Mac App Store, use <code>/Applications/Tailscale.app/Contents/MacOS/Tailscale</code> in place of <code>tailscale</code>.</p>
+<details>
+<summary>Configuration keys and troubleshooting</summary>
+<p>All settings have defaults and can be overridden via <code>UserDefaults</code> (domain <code>com.era-laboratories.voiceflow</code>) or environment variables:</p>
+<ul>
+  <li><code>voiceflow.pebbleWebhook.port</code> / <code>VOICEFLOW_PEBBLE_WEBHOOK_PORT</code> — listen port (default <code>8765</code>).</li>
+  <li><code>voiceflow.pebbleWebhook.token</code> / <code>VOICEFLOW_PEBBLE_WEBHOOK_TOKEN</code> — shared secret for HMAC-SHA256, Bearer, or query auth.</li>
+  <li><code>voiceflow.pebbleWebhook.enabled</code> — set to <code>false</code> to disable the listener.</li>
+</ul>
+<p>If Pebble reports failed deliveries, check two things first: confirm your phone is online in <code>tailscale status</code> (try opening <code>https://&lt;your-mac&gt;.&lt;tailnet&gt;.ts.net/health</code> in Safari on your phone), and watch live VoiceFlow logs with:</p>
+<pre><code>tail -f ~/Library/Logs/VoiceFlow/voiceflow.log | grep -E "PebbleWebhook|Parakeet|LLM"</code></pre>
+</details>
+</section>
+
+<section id="pebble">
+<h2>Configure the Pebble app</h2>
+<p>In the Pebble mobile app, open <strong>Index 01 → Webhooks</strong> for your chosen gesture (<strong>Hold &amp; Talk</strong> or <strong>Double click &amp; hold</strong>):</p>
+<ol>
+  <li><strong>URL:</strong> <code>https://&lt;your-mac&gt;.&lt;your-tailnet&gt;.ts.net/pebble</code></li>
+  <li><strong>Payload / Send:</strong> <strong>Recording only</strong> (audio only). Transcription-only and Both also work; if audio is absent, VoiceFlow formats the supplied text instead.</li>
+  <li><strong>Sign requests:</strong> toggle <strong>On</strong> and paste your VoiceFlow token into <strong>Signing secret</strong>. (Alternatively, pass <code>Authorization: Bearer &lt;token&gt;</code> or append <code>?token=&lt;token&gt;</code> to the URL.)</li>
+  <li>Tap <strong>Send test event</strong>. VoiceFlow responds <code>200 OK {"status":"test_ok"}</code> and logs <code>[PebbleWebhook] Test event received</code>.</li>
+</ol>
+<p>Make sure Tailscale is switched on on your phone, click into any text field on your Mac, and press and hold the ring.</p>
+</section>
+
+<section id="measurements">
+<h2>What the Mac measured</h2>
+<p>Two live recordings captured from a Pebble Index 01 ring over Tailscale Serve into VoiceFlow running Parakeet-TDT-0.6B-v2 (MLX) and Bonsai-8B-Q1_0 on Apple Silicon, read directly from <code>~/Library/Logs/VoiceFlow/voiceflow.log</code>:</p>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr>
+      <th>Utterance</th>
+      <th>M4A size</th>
+      <th>Audio length</th>
+      <th>Decode (AVAudio)</th>
+      <th>Parakeet STT</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Normal speech</td>
+      <td>34.2 KB</td>
+      <td>3.01 s</td>
+      <td>73 ms</td>
+      <td>60 ms</td>
+    </tr>
+    <tr>
+      <td>Whispered speech</td>
+      <td>52.0 KB</td>
+      <td>8.87 s</td>
+      <td>20 ms</td>
+      <td>97 ms</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>These numbers isolate Mac-side audio decode and transcription once the HTTP POST arrives. Ring-to-phone Bluetooth transfer, Tailscale round-trip time, and Bonsai LLM formatting add on top, though Bonsai’s persona prefix is pre-warmed in Metal so short utterances format quickly. Cold model pre-warm on app launch measured 345 ms for Parakeet and ~5 s for Bonsai.</p>
+</section>
+
+<section id="security">
+<h2>Auth, signing, and network boundary</h2>
+<ul>
+  <li><strong>Loopback only:</strong> <code>PebbleWebhookServer</code> binds strictly to <code>NWEndpoint.Host.ipv4(.loopback)</code> (<code>127.0.0.1</code>). Nothing on your LAN or Wi-Fi can connect directly.</li>
+  <li><strong>Tailnet only:</strong> <code>tailscale serve</code> terminates TLS and proxies only to devices authenticated to your tailnet—do not use <code>tailscale funnel</code>.</li>
+  <li><strong>Native Pebble HMAC-SHA256:</strong> When <code>X-Index-Signature</code> is present, VoiceFlow verifies the timestamp skew (&le; 300 s) and checks <code>HMAC_SHA256(secret, "v1\n&lt;timestamp&gt;\n&lt;delivery&gt;\n&lt;trigger&gt;\n&lt;0|1&gt;\n" + rawBody)</code> using constant-time comparison. <code>Authorization: Bearer</code> and <code>?token=</code> are also accepted with constant-time comparison.</li>
+</ul>
+</section>
+
+<footer>
+  <p><a href="https://github.com/Alexander-Ollman/voiceflow">VoiceFlow on GitHub</a> · <a href="https://github.com/Alexander-Ollman/voiceflow/pull/19">PR #19 (Pebble Index 01 webhook)</a></p>
+</footer>
+</main>
+<script>
+const btn = document.getElementById('copy-prompt');
+const promptEl = document.getElementById('agent-prompt');
+btn.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(promptEl.textContent);
+    btn.textContent = 'Copied';
+    setTimeout(() => { btn.textContent = 'Copy prompt'; }, 1800);
+  } catch {
+    btn.textContent = 'Select & copy';
+  }
+});
+</script>
+</body>
+</html>
